@@ -66,7 +66,7 @@ jobs:
           mv govulncheck.sarif.tmp govulncheck.sarif
 
       - name: Report govulncheck Results
-        uses: dotactions/sarif-reporter@5796dde6b1e4f1a36ef3bdfde3002a8623715d29 # v0.2.0
+        uses: dotactions/sarif-reporter@4db1f00ce787ffa672142d3e00d3ab537f370bdc # v0.3.0
         if: ${{ !cancelled() && hashFiles('govulncheck.sarif') != '' }}
         with:
           title: "Go Vulnerability Report"
