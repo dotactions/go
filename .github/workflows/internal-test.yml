@@ -8,6 +8,7 @@ on:
       - "test/**"
       - ".github/workflows/ci.yml"
       - ".github/workflows/govulncheck.yml"
+      - ".github/workflows/release.yml"
       - ".github/workflows/internal-test.yml"
       - "tests/**"
   push:
@@ -170,3 +171,13 @@ jobs:
     with:
       working-directory: tests/fixtures
       post-comment: false
+
+  # Snapshot mode builds without publishing, so this covers the wiring and the config lookup, not a real release.
+  test-release:
+    uses: ./.github/workflows/release.yml
+    permissions:
+      # why: the called job requests contents: write, and a callee cannot exceed its caller
+      contents: write
+    with:
+      working-directory: tests/release
+      args: release --snapshot --clean

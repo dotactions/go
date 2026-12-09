@@ -30,9 +30,11 @@ Opinionated composite actions and a reusable CI workflow for Go modules, consume
 | `test/action.yml` | gotestsum, JUnit, repo-relative coverage profile |
 | `.github/workflows/ci.yml` | Public reusable workflow (`workflow_call`) wiring the actions |
 | `.github/workflows/govulncheck.yml` | Public reusable workflow: govulncheck → SARIF → `dotactions/sarif-reporter`. Third-party pins only; no `@main` self-references |
+| `.github/workflows/release.yml` | Public reusable workflow: GoReleaser on a tag. Self-references `setup@main`, rewritten on release |
 | `.github/workflows/internal-test.yml` | Tests the actions via `uses: ./<action>` against `tests/fixtures/` and `tests/unformatted/` |
 | `.github/workflows/internal-*.yml` | Thin callers of `dotactions/tooling` (see [Shared CI](#shared-ci-dotactionstooling)) |
 | `tests/fixtures/` | Minimal Go module with exactly 50% coverage |
+| `tests/release/` | Minimal module for a GoReleaser snapshot build; main package lives in `cmd/fixture` so a missed config lookup fails the build |
 | `tests/unformatted/` | Deliberately non-gofmt file; do not format it |
 | `renovate.json` | Renovate, only for tool versions marked `# renovate:`; Dependabot keeps the `uses:` SHAs |
 

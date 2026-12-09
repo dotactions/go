@@ -1,6 +1,6 @@
 # dotactions/go
 
-Composite actions and a reusable CI workflow for Go modules: setup, lint, test with coverage.
+Composite actions and reusable workflows for Go modules: setup, lint, test with coverage, vulnerability audit, release.
 
 ## Versioning
 
@@ -246,6 +246,56 @@ jobs:
 ```
 
 A scheduled run matters here: a new advisory can affect code that hasn't changed.
+
+## Go Release (`release.yml`)
+
+Reusable workflow: runs [GoReleaser](https://goreleaser.dev) on a version tag to build binaries, create the GitHub release and attach archives and checksums. The GoReleaser config stays in the calling repo (binary name, main package, platforms and hooks differ per project); this workflow only supplies the pinned, least-privilege wiring around it.
+
+Checkout keeps the full history for the changelog, the Go cache is off so a restored cache can't reach published binaries, and no credentials are persisted. GoReleaser finds `.goreleaser.y(a)ml` in `working-directory`; pass `--config` through `args` for one elsewhere.
+
+### Permissions Required
+
+```yaml
+permissions:
+    contents: write # create the release and upload assets
+```
+
+Grant it on the calling job only; top-level `contents: read` is enough for everything else.
+
+### Inputs
+
+| Name                 | Description                                             | Default             |
+| :------------------- | :------------------------------------------------------ | :------------------ |
+| `working-directory`  | Directory containing `go.mod` and the GoReleaser config | `"."`               |
+| `go-version`         | Go version (empty reads `go.mod`)                       | `""`                |
+| `goreleaser-version` | GoReleaser version                                      | `"v2.20.5"`         |
+| `args`               | GoReleaser arguments, split on whitespace               | `"release --clean"` |
+
+### Usage
+
+```yaml
+# .github/workflows/release.yml
+name: Release
+
+on:
+    push:
+        tags: ["v*"]
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+jobs:
+    release:
+        uses: dotactions/go/.github/workflows/release.yml@v0.1
+        permissions:
+            contents: write
+```
+
+Put `go test ./...` in the config's `before.hooks` so a tag with failing tests publishes nothing.
 
 ## Releasing (maintainers)
 
