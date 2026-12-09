@@ -48,12 +48,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dotactions/go/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+      - uses: dotactions/go/setup@v0.2.1 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           go-version: ${{ inputs.go-version }}
           working-directory: ${{ inputs.working-directory }}
 
-      - uses: dotactions/go/test@main # @main is rewritten to the exact release tag by internal-release.yml
+      - uses: dotactions/go/test@v0.2.1 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           working-directory: ${{ inputs.working-directory }}
           args: ${{ inputs.test-args }}
@@ -75,7 +75,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: dotactions/go/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+      - uses: dotactions/go/setup@v0.2.1 # @main is rewritten to the exact release tag by internal-release.yml
         with:
           go-version: ${{ inputs.go-version }}
           working-directory: ${{ inputs.working-directory }}
