@@ -20,13 +20,50 @@ on:
         description: "GoReleaser arguments, split on whitespace (e.g. release --clean --config build/goreleaser.yaml)"
         type: string
         default: "release --clean"
+      test-args:
+        description: "Additional go test flags for the pre-release test run, split on whitespace"
+        type: string
+        default: ""
+      race:
+        description: "Run the pre-release tests with the race detector"
+        type: boolean
+        default: true
+      run-tests:
+        description: "Run the tests before releasing; disable for tests that need services this workflow can't provide"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
+  # why: the write token lives in a job that never runs the code under test, so a dependency's init() can't reach it
+  test:
+    name: Test
+    if: inputs.run-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dotactions/go/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          go-version: ${{ inputs.go-version }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - uses: dotactions/go/test@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          args: ${{ inputs.test-args }}
+          race: ${{ inputs.race }}
+
   release:
     name: Release
+    needs: test
+    # why: a skipped test job (run-tests: false) would otherwise skip the release too
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

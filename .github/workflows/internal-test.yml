@@ -181,3 +181,13 @@ jobs:
     with:
       working-directory: tests/release
       args: release --snapshot --clean
+
+  # Covers the skipped test job: the release job must still run when run-tests is false.
+  test-release-without-tests:
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      working-directory: tests/release
+      args: release --snapshot --clean
+      run-tests: false

@@ -251,7 +251,9 @@ A scheduled run matters here: a new advisory can affect code that hasn't changed
 
 Reusable workflow: runs [GoReleaser](https://goreleaser.dev) on a version tag to build binaries, create the GitHub release and attach archives and checksums. The GoReleaser config stays in the calling repo (binary name, main package, platforms and hooks differ per project); this workflow only supplies the pinned, least-privilege wiring around it.
 
-Checkout keeps the full history for the changelog, the Go cache is off so a restored cache can't reach published binaries, and no credentials are persisted. GoReleaser finds `.goreleaser.y(a)ml` in `working-directory`; pass `--config` through `args` for one elsewhere.
+A `test` job runs the tests first (same action as `ci.yml`, read-only token) and the release job `needs` it, so a tag with failing tests publishes nothing. The test run is its own job because the release job holds a write token: `before.hooks` in the GoReleaser config would run the code under test, including every dependency's `init()`, next to that token. Keep tests out of the hooks. Set `run-tests: false` only when the tests need something this workflow can't provide (service containers, secrets); CI should then gate the tagged commit instead.
+
+In the release job, checkout keeps the full history for the changelog, the Go cache is off so a restored cache can't reach published binaries, and no credentials are persisted. GoReleaser finds `.goreleaser.y(a)ml` in `working-directory`; pass `--config` through `args` for one elsewhere.
 
 ### Permissions Required
 
@@ -260,7 +262,7 @@ permissions:
     contents: write # create the release and upload assets
 ```
 
-Grant it on the calling job only; top-level `contents: read` is enough for everything else.
+Grant it on the calling job only; top-level `contents: read` is enough for everything else. The `test` job runs with `contents: read`.
 
 ### Inputs
 
@@ -270,6 +272,9 @@ Grant it on the calling job only; top-level `contents: read` is enough for every
 | `go-version`         | Go version (empty reads `go.mod`)                       | `""`                |
 | `goreleaser-version` | GoReleaser version                                      | `"v2.20.5"`         |
 | `args`               | GoReleaser arguments, split on whitespace               | `"release --clean"` |
+| `test-args`          | Additional `go test` flags for the pre-release tests    | `""`                |
+| `race`               | Run the pre-release tests with the race detector        | `true`              |
+| `run-tests`          | Run the tests before releasing                          | `true`              |
 
 ### Usage
 
@@ -294,8 +299,6 @@ jobs:
         permissions:
             contents: write
 ```
-
-Put `go test ./...` in the config's `before.hooks` so a tag with failing tests publishes nothing.
 
 ## Releasing (maintainers)
 
