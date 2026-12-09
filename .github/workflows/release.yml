@@ -1,0 +1,55 @@
+name: Go Release
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Directory containing go.mod and the GoReleaser config"
+        type: string
+        default: "."
+      go-version:
+        description: "Go version (empty reads go.mod)"
+        type: string
+        default: ""
+      goreleaser-version:
+        description: "GoReleaser version"
+        type: string
+        # renovate: datasource=github-releases depName=goreleaser/goreleaser
+        default: 'v2.20.5'
+      args:
+        description: "GoReleaser arguments, split on whitespace (e.g. release --clean --config build/goreleaser.yaml)"
+        type: string
+        default: "release --clean"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # why: the changelog is built from the commits since the previous tag
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dotactions/go/setup@main # @main is rewritten to the exact release tag by internal-release.yml
+        with:
+          go-version: ${{ inputs.go-version }}
+          working-directory: ${{ inputs.working-directory }}
+          # why: a restored cache must not end up inside a published binary
+          cache: "false"
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: ${{ inputs.goreleaser-version }}
+          args: ${{ inputs.args }}
+          workdir: ${{ inputs.working-directory }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
