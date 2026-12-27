@@ -1,5 +1,5 @@
 name: Test Go
-description: Runs go test through gotestsum with coverage, writing JUnit XML and a repo-relative coverage profile
+description: Runs go test through gotestsum with coverage, writing JUnit XML and a repo-relative coverage profile without generated files
 
 inputs:
   working-directory:
@@ -20,7 +20,7 @@ inputs:
 
 outputs:
   coverage:
-    description: "Total statement coverage percentage (e.g. 87.5); empty when no profile was written"
+    description: "Total statement coverage percentage without generated files (e.g. 87.5); empty when no profile was written"
     value: ${{ steps.coverage.outputs.coverage }}
   coverage-file:
     description: "Coverage profile path, relative to the repository root"
@@ -53,7 +53,7 @@ runs:
         go run "gotest.tools/gotestsum@$GOTESTSUM_VERSION" --format github-actions --junitfile unit-tests.xml -- \
           $RACE_FLAG -coverprofile=coverage.out -covermode=atomic $ARGS $PACKAGES
 
-    - name: Make coverage paths repo-relative
+    - name: Drop generated files and make coverage paths repo-relative
       id: coverage
       if: ${{ !cancelled() }}
       shell: bash
@@ -66,9 +66,15 @@ runs:
         PREFIX=${PREFIX:+$PREFIX/}
         [ -f unit-tests.xml ] && echo "junit-file=${PREFIX}unit-tests.xml" >> "$GITHUB_OUTPUT"
         [ -f coverage.out ] || exit 0
+        MODULE=$(go list -m)
+        # why: Go only treats a file as generated when the marker precedes the package clause; code generators hold it in strings further down
+        find . -name '*.go' -exec awk '
+          /^package[ \t]/ { nextfile }
+          /^\/\/ Code generated .* DO NOT EDIT\.\r?$/ { print FILENAME; nextfile }
+        ' {} + | sed "s#^\./#$MODULE/#; s#\$#:#" | grep -vFf - coverage.out > coverage.out.tmp
+        mv coverage.out.tmp coverage.out
         echo "coverage=$(go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "", $NF); print $NF }')" >> "$GITHUB_OUTPUT"
         # why: profiles use module import paths, but PR diffs and coverage reporters use repo paths
         # ponytail: assumes one module per working-directory, split per module if go.work lists several
-        MODULE=$(go list -m)
         sed "s#^${MODULE//./\\.}/#${PREFIX}#" coverage.out > coverage.out.tmp && mv coverage.out.tmp coverage.out
         echo "coverage-file=${PREFIX}coverage.out" >> "$GITHUB_OUTPUT"

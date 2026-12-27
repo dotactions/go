@@ -41,7 +41,7 @@ on:
         default: true
     outputs:
       coverage:
-        description: "Total statement coverage percentage"
+        description: "Total statement coverage percentage without generated files"
         value: ${{ jobs.test.outputs.coverage }}
 
 permissions:
@@ -149,3 +149,4 @@ jobs:
           enable-tests: "false"
           informational-project: "true"
           informational-patch: "true"
+          disable-telemetry: "true"
