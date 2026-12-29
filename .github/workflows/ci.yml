@@ -39,6 +39,18 @@ on:
         description: "Post a coverage PR comment and status via getsentry/coverage-action"
         type: boolean
         default: true
+      coverage-target-project:
+        description: "Fail when total coverage is below this percentage, or 'auto' to compare with the default branch (empty only reports; needs coverage-report)"
+        type: string
+        default: ""
+      coverage-threshold-project:
+        description: "Percentage points total coverage may drop (only with coverage-target-project 'auto'; empty allows no drop)"
+        type: string
+        default: ""
+      coverage-target-patch:
+        description: "Fail when coverage of the lines changed in a PR is below this percentage (empty only reports; needs coverage-report)"
+        type: string
+        default: ""
     outputs:
       coverage:
         description: "Total statement coverage percentage without generated files"
@@ -125,6 +137,20 @@ jobs:
       pull-requests: write
       statuses: write
     steps:
+      # why: coverage-action reads "70%" as NaN and ignores a threshold without 'auto', so neither would say what is wrong
+      - name: Validate coverage gate inputs
+        env:
+          TARGET_PROJECT: ${{ inputs.coverage-target-project }}
+          THRESHOLD_PROJECT: ${{ inputs.coverage-threshold-project }}
+          TARGET_PATCH: ${{ inputs.coverage-target-patch }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          number='^([0-9]+(\.[0-9]+)?)?$'
+          [[ "$TARGET_PROJECT" == auto || "$TARGET_PROJECT" =~ $number ]] || fail "coverage-target-project must be empty, 'auto' or a number like 75, got '$TARGET_PROJECT'"
+          [[ "$THRESHOLD_PROJECT" =~ $number ]] || fail "coverage-threshold-project must be empty or a number like 1, got '$THRESHOLD_PROJECT'"
+          [[ "$TARGET_PATCH" =~ $number ]] || fail "coverage-target-patch must be empty or a number like 70, got '$TARGET_PATCH'"
+          [[ -z "$THRESHOLD_PROJECT" || "$TARGET_PROJECT" == auto ]] || fail "coverage-threshold-project needs coverage-target-project 'auto', got '$TARGET_PROJECT'"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -147,6 +173,12 @@ jobs:
           title: Go coverage
           post-pr-comment: "true"
           enable-tests: "false"
-          informational-project: "true"
-          informational-patch: "true"
+          target-project: ${{ inputs.coverage-target-project }}
+          threshold-project: ${{ inputs.coverage-threshold-project }}
+          target-patch: ${{ inputs.coverage-target-patch }}
+          informational-project: ${{ inputs.coverage-target-project == '' }}
+          informational-patch: ${{ inputs.coverage-target-patch == '' }}
+          fail-on-error: "true"
+          # why: otherwise a missing or unreadable coverage file passes the gate
+          fail-ci-if-error: ${{ inputs.coverage-target-project != '' || inputs.coverage-target-patch != '' }}
           disable-telemetry: "true"
