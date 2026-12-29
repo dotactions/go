@@ -151,10 +151,32 @@ GitHub checks these when the workflow starts, so they are required even with `co
 | `race`                  | Run tests with the race detector                            | `true`  |
 | `name-suffix`           | Suffix for artifact names and coverage keys                 | `""`    |
 | `coverage-report`       | Post coverage PR comment and status                         | `true`  |
+| `coverage-target-project` | Minimum total coverage: a percentage or `auto` ([details](#coverage-gate)); empty only reports | `""`    |
+| `coverage-threshold-project` | Percentage points total coverage may drop with `auto`; empty allows no drop | `""`    |
+| `coverage-target-patch` | Minimum coverage of the lines changed in a PR; empty only reports | `""`    |
 
 | Output     | Description                          |
 | :--------- | :----------------------------------- |
 | `coverage` | Total statement coverage percentage without generated files |
+
+### Coverage Gate
+
+By default the coverage report never fails a run. Set a target to turn that check into a gate:
+
+```yaml
+with:
+    coverage-target-project: auto # total coverage, compared with the default branch
+    coverage-threshold-project: "1" # may drop 1 percentage point
+    coverage-target-patch: "70" # of the executable lines a PR changes
+```
+
+- `coverage-target-project` also takes a fixed minimum such as `"75"`. The threshold only works with `auto`.
+- The targets work independently: a check without one only reports.
+- A missed target fails both the **Coverage report** job and its commit status (`codecov/project (go)` or `codecov/patch (go)`).
+- `auto` passes until the default branch has a completed run of the same workflow with a coverage report, so run it on pushes to that branch too.
+- The project check also runs on pushes, so merging a drop turns the default branch red.
+- PRs from forks skip the report and therefore the gate. GitHub treats a skipped required check as passed.
+- These inputs win over `informational` in `.github/coverage.yml`: without a target, a check only reports whatever that file says.
 
 ### Usage
 

@@ -175,6 +175,10 @@ jobs:
     with:
       working-directory: tests/fixtures
       #TODO: set coverage-report to false if it causes too much noise in PR
+      # why: only covers a passing gate, a called workflow that is expected to fail would turn this run red
+      coverage-target-project: auto
+      coverage-threshold-project: "5"
+      coverage-target-patch: "1"
 
   test-govulncheck:
     uses: ./.github/workflows/govulncheck.yml
